@@ -5,6 +5,7 @@ class Enemy:
         # === enemy attributes === #
         self.position = pygame.Vector2(position)
         self.speed = 50
+        self.damage = 10
 
         # === seperation configuration === #
         self.seperation_radius = 24

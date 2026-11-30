@@ -12,7 +12,12 @@ pygame.init()
 screen = pygame.display.set_mode((1280, 720))
 clock = pygame.time.Clock()
 running = True
+game_state = "playing"
 dt = 0
+
+font = pygame.font.Font(None, 72)
+game_over_text = font.render("GAME OVER", False, "black")
+game_over_rect = game_over_text.get_rect(center=screen.get_rect().center)
 
 # === asset paths === #
 assets = Path(__file__).resolve().parent / "assets"
@@ -32,6 +37,15 @@ active_projectiles = []
 active_enemies = []
 active_enemies.append(Enemy((800, 400)))
 
+def reset_game():
+    player = Player(screen, assets)
+    camera = Camera(screen)
+    spawner = Spawner()
+    active_projectiles = []
+    active_enemies = []
+    active_enemies.append(Enemy((800, 400)))
+    return player, camera, spawner, active_projectiles, active_enemies
+
 
 # === game loop === #
 while running:
@@ -41,68 +55,82 @@ while running:
         if event.type == pygame.QUIT:
             running = False
 
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            player.start_attack(camera)
+        if game_state == "playing":
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                player.start_attack(camera)
 
-        player.handle_event(event)
+            player.handle_event(event)
 
-    # === player movement and camera === #
-    player.move(dt, world)
-    camera.follow(player.player_pos, world)
+        elif game_state == "game_over":
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                player, camera, spawner, active_projectiles, active_enemies = reset_game()
+                game_state = "playing"
 
-    # === player aiming and animation === #
-    player.aim(camera)
-    player.select_animation()
-    player.animate(dt)
+    if game_state == "playing":
 
-    # === projectile spawning === #
-    if player.ready_to_shoot():
-        projectile = player.shoot(assets)
-        if projectile is not None:
-            active_projectiles.append(projectile)
-            player.projectile_released = True
+        # === player movement and camera === #
+        player.move(dt, world)
+        player.update_damage_timer(dt)
+        camera.follow(player.player_pos, world)
 
-    # === enemy spawning === #
-    new_enemy = spawner.update(dt, world, player)
+        # === player aiming and animation === #
+        player.aim(camera)
+        player.select_animation()
+        player.animate(dt)
 
-    if new_enemy is not None:
-        active_enemies.append(new_enemy)
+        # === projectile spawning === #
+        if player.ready_to_shoot():
+            projectile = player.shoot(assets)
+            if projectile is not None:
+                active_projectiles.append(projectile)
+                player.projectile_released = True
 
-    # === enemy movement === #
-    for enemy in active_enemies:
-        enemy.move(dt, player, active_enemies)
+        # === enemy spawning === #
+        new_enemy = spawner.update(dt, world, player)
 
-    # === projectile updates and collisions === #
-    for projectile in active_projectiles:
-        projectile.move(dt)
-        if projectile.state == "flying":
-            for enemy in active_enemies:
-                if enemy.is_dead():
-                    continue
-                if projectile.check_collision(enemy):
-                    enemy.take_damage(projectile.damage)
-                    projectile.impact()
-                    break
-        projectile.animate(dt)
-        projectile.check_bounds(world)
+        if new_enemy is not None:
+            active_enemies.append(new_enemy)
 
-    # === projectile cleanup === #
-    remaining_projectiles = []
+        # === enemy movement === #
+        for enemy in active_enemies:
+            enemy.move(dt, player, active_enemies)
+            if player.check_collision(enemy):
+                player.take_damage(enemy.damage)
+            
+        if player.is_dead():
+            game_state = "game_over"
 
-    for projectile in active_projectiles:
-        if projectile.state != "finished":
-            remaining_projectiles.append(projectile)
+        # === projectile updates and collisions === #
+        for projectile in active_projectiles:
+            projectile.move(dt)
+            if projectile.state == "flying":
+                for enemy in active_enemies:
+                    if enemy.is_dead():
+                        continue
+                    if projectile.check_collision(enemy):
+                        enemy.take_damage(projectile.damage)
+                        projectile.impact()
+                        break
+            projectile.animate(dt)
+            projectile.check_bounds(world)
 
-    active_projectiles = remaining_projectiles
+        # === projectile cleanup === #
+        remaining_projectiles = []
 
-    # === enemy cleanup === #
-    remaining_enemies = []
+        for projectile in active_projectiles:
+            if projectile.state != "finished":
+                remaining_projectiles.append(projectile)
 
-    for enemy in active_enemies:
-        if not enemy.is_dead():
-            remaining_enemies.append(enemy)
+        active_projectiles = remaining_projectiles
 
-    active_enemies = remaining_enemies
+        # === enemy cleanup === #
+        remaining_enemies = []
+
+        for enemy in active_enemies:
+            if not enemy.is_dead():
+                remaining_enemies.append(enemy)
+
+        active_enemies = remaining_enemies
 
     # === rendering logic === #
     screen.fill("black")    # fill screen with color, wipe away anything from last frame
@@ -112,8 +140,12 @@ while running:
         enemy.draw(screen, camera)
 
     player.draw(screen, camera)
+    player.draw_health_bar(screen, camera)
     for projectile in active_projectiles:
         projectile.draw(screen, camera)
+
+    if game_state == "game_over":
+        screen.blit(game_over_text, game_over_rect)
 
     # flip() the display to put your work on screen
     pygame.display.flip()

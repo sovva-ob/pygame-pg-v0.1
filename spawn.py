@@ -5,7 +5,7 @@ from enemy import Enemy
 class Spawner:
     def __init__(self):
         # === spawn configuration === #
-        self.spawn_interval = 2.0
+        self.spawn_interval = 1.0
         self.spawn_timer = 0
 
         # === spawn position constraints === #
@@ -16,6 +16,9 @@ class Spawner:
         self.spawn_interval_decay = 0.01
 
     def update(self, dt, world, player):
+        self.spawn_interval -= self.spawn_interval_decay * dt
+        if self.spawn_interval < self.min_spawn_interval:
+            self.spawn_interval = self.min_spawn_interval
         self.spawn_timer += dt
         if self.spawn_timer >= self.spawn_interval:
             self.spawn_timer -= self.spawn_interval

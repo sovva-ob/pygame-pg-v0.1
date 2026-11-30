@@ -11,6 +11,10 @@ class Player:
         self.player_pos = pygame.Vector2(screen.get_width() / 2, screen.get_height() / 2)
         self.speed = 100
         self.facing = "down"
+        self.max_health = 100
+        self.health = self.max_health
+        self.damage_cooldown = 0.5
+        self.damage_timer = 0
 
         # === input state === #
         self.held_keys = []
@@ -109,7 +113,7 @@ class Player:
 
         self.animation_timer = 0
         self.animation_speed = 0.15
-        self.attack_animation_speed = 0.10
+        self.attack_animation_speed = 0.05
         self.attack_release_frame = 3
 
     def get_animation(self, sheet, row, frame_count):
@@ -141,6 +145,17 @@ class Player:
         debug_rect = pygame.Rect(0, 0, self.hitbox.width * camera.zoom, self.hitbox.height * camera.zoom)
         debug_rect.center = collision_center
         pygame.draw.rect(screen, "red", debug_rect, 1)
+
+    def draw_health_bar(self, screen, camera):
+        health_ratio = self.health / self.max_health
+        bar_width = 20
+        bar_height = 3
+        screen_pos = camera.world_to_screen(self.player_pos)
+        filled_width = health_ratio * bar_width
+        bar_x = screen_pos.x - (bar_width * camera.zoom) / 2
+        bar_y = screen_pos.y - (7 * camera.zoom)
+        pygame.draw.rect(screen, "darkred", (bar_x, bar_y, bar_width * camera.zoom, bar_height * camera.zoom))
+        pygame.draw.rect(screen, "green", (bar_x, bar_y, filled_width * camera.zoom, bar_height * camera.zoom))
 
     def animate(self, dt):
         if self.is_attacking:
@@ -188,6 +203,12 @@ class Player:
         if not world.walkable_area.contains(self.hitbox):
             self.hitbox.clamp_ip(world.walkable_area)
             self.player_pos = pygame.Vector2(self.hitbox.center) - self.collision_offset
+
+    def update_damage_timer(self, dt):
+            if self.damage_timer > 0:
+                self.damage_timer -= dt
+                if self.damage_timer < 0:
+                    self.damage_timer = 0
 
     def select_animation(self):
         previous_animation = self.current_animation
@@ -294,3 +315,17 @@ class Player:
         direction = self.attack_direction
         if direction.length() > 0:
             return Projectile(spawn_position, direction, assets)
+
+    def check_collision(self, enemy):
+        return self.hitbox.colliderect(enemy.hitbox)        
+
+    def take_damage(self, amount):
+        if self.damage_timer == 0:  
+            self.health -= amount
+            if self.health < 0:
+                self.health = 0
+            self.damage_timer = self.damage_cooldown
+
+    def is_dead(self):
+        return self.health <= 0
+

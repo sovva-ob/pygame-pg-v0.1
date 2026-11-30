@@ -5,7 +5,7 @@ class Projectile:
         # === projectile attributes === #
         self.position = pygame.Vector2(position)
         self.direction = pygame.Vector2(direction)
-        self.speed = 200
+        self.speed = 350
         self.scale = 1.25
         self.damage = 100
 

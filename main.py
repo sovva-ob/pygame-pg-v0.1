@@ -14,10 +14,17 @@ clock = pygame.time.Clock()
 running = True
 game_state = "playing"
 dt = 0
+survival_time = 0.0
+kill_count = 0
 
 font = pygame.font.Font(None, 72)
 game_over_text = font.render("GAME OVER", False, "black")
 game_over_rect = game_over_text.get_rect(center=screen.get_rect().center)
+
+hud_font = pygame.font.Font(None, 25)
+
+score_font = pygame.font.Font(None, 48)
+
 
 # === asset paths === #
 assets = Path(__file__).resolve().parent / "assets"
@@ -64,9 +71,12 @@ while running:
         elif game_state == "game_over":
             if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
                 player, camera, spawner, active_projectiles, active_enemies = reset_game()
+                survival_time = 0.0
+                kill_count = 0
                 game_state = "playing"
 
     if game_state == "playing":
+        survival_time += dt
 
         # === player movement and camera === #
         player.move(dt, world)
@@ -96,9 +106,6 @@ while running:
             enemy.move(dt, player, active_enemies)
             if player.check_collision(enemy):
                 player.take_damage(enemy.damage)
-            
-        if player.is_dead():
-            game_state = "game_over"
 
         # === projectile updates and collisions === #
         for projectile in active_projectiles:
@@ -129,8 +136,14 @@ while running:
         for enemy in active_enemies:
             if not enemy.is_dead():
                 remaining_enemies.append(enemy)
+            else:
+                kill_count += 1
 
         active_enemies = remaining_enemies
+
+        if player.is_dead():
+            game_state = "game_over"
+            final_score = int(survival_time) + (kill_count * 10)
 
     # === rendering logic === #
     screen.fill("black")    # fill screen with color, wipe away anything from last frame
@@ -144,8 +157,21 @@ while running:
     for projectile in active_projectiles:
         projectile.draw(screen, camera)
 
+    timer_text = hud_font.render(f"|Time: {survival_time:.2f}", False, "black")
+    screen.blit(timer_text, (10, 10))
+    kill_count_text = hud_font.render(f"|Kills: {kill_count}",False, "black")
+    screen.blit(kill_count_text, (10, 33))
+
     if game_state == "game_over":
         screen.blit(game_over_text, game_over_rect)
+
+        final_score_text = score_font.render(f"Final Score: {final_score}", False, "black")
+        final_score_rect = final_score_text.get_rect(midtop=game_over_rect.midbottom)
+        screen.blit(final_score_text, final_score_rect)
+
+        restart_text = hud_font.render("Press R to restart", False, "black")
+        restart_text_rect = restart_text.get_rect(midtop=final_score_rect.midbottom)
+        screen.blit(restart_text, restart_text_rect)
 
     # flip() the display to put your work on screen
     pygame.display.flip()
